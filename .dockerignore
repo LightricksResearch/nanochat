@@ -1,0 +1,15 @@
+# Keep the per-commit COPY context (and the resulting image) lean. The training
+# job only needs nanochat/, scripts/, pyproject.toml, uv.lock, entrypoint.sh.
+.git
+.github
+.venv
+venv
+**/__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.DS_Store
+runs
+*.log

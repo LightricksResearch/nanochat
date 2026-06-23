@@ -1,0 +1,26 @@
+# nanochat BASE image — dependencies only, built ONCE (manual: build-base.yml),
+# pushed to the GAR repo kubelik pulls from. Per-candidate images add a single
+# COPY layer on top of this (see Dockerfile.per_commit, built by build-image.yml
+# on every push), so a candidate build is ~seconds, not minutes.
+#
+# Built for linux/arm64 to run on the GB200 (tai-gb200) cluster — the workflow
+# pins runs-on: ubuntu-24.04-arm so this is a native build (no QEMU).
+# nanochat is stable on RELEASE torch 2.9.1 / cu128 (uses uv + uv.lock).
+FROM nvidia/cuda:12.8.0-cudnn-devel-ubuntu24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        build-essential git curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# uv (Astral) — nanochat's package manager.
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:${PATH}"
+
+WORKDIR /opt/nanochat
+# Bake main's locked deps so per-candidate images only add a COPY layer.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --extra gpu --frozen --no-install-project
+
+ENV PATH="/opt/nanochat/.venv/bin:${PATH}" \
+    OMP_NUM_THREADS=1

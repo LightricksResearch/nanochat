@@ -1,0 +1,12 @@
+# nanochat PER-COMMIT image — build-image.yml builds + pushes this on every
+# branch push, tagging it with the commit SHA (nanochat_image:<sha>). It is a
+# thin COPY over the deps-base, so the build is ~seconds. The autoresearch
+# EnvironmentAdapter polls for nanochat_image:<sha> after it pushes the candidate
+# branch, then launches that baked image (no git_clone_by_pod).
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+
+WORKDIR /opt/nanochat
+COPY . .
+# Fast no-op if the lock is unchanged (deps already in the base layer).
+RUN uv sync --extra gpu --frozen

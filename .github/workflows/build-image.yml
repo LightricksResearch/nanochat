@@ -1,0 +1,50 @@
+name: build-image
+
+# Per-commit image builder — mirrors txt2img's build_gke_image.yml. Every branch
+# push builds a thin COPY layer over nanochat_base and pushes
+# nanochat_image:<sha>. The autoresearch EnvironmentAdapter pushes a candidate
+# branch, polls GAR for nanochat_image:<sha>, then launches that baked image.
+on:
+  push:
+    branches-ignore:
+      - 'gh-readonly-queue/**'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  GAR: us-central1-docker.pkg.dev/ltx-dev-txt2img/gb200
+  BASE_TAG: stable
+
+jobs:
+  build:
+    name: Build + push nanochat_image:<sha> (arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GOOGLE_ARTIFACT_REGISTRY_CREDENTIALS }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for GAR
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      - name: Build + push per-commit image
+        run: |
+          SHA="${{ github.sha }}"
+          docker build \
+            --build-arg BASE_IMAGE="$GAR/nanochat_base:$BASE_TAG" \
+            -f Dockerfile.per_commit \
+            -t "$GAR/nanochat_image:$SHA" \
+            .
+          docker push "$GAR/nanochat_image:$SHA"
+          echo "Pushed $GAR/nanochat_image:$SHA"
